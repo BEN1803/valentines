@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Gift For You</title>
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #bd20e4; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+        canvas { display: block; }
+        #message-box {
+            position: absolute;
+            bottom: 15%;
+            width: 100%;
+            text-align: center;
+            font-family: 'Georgia', serif;
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+            font-style: italic;
+            transition: all 1s ease;
+            pointer-events: none;
+            z-index: 10;
+            text-shadow: 0 0 15px rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="bgMusic" src="music-2.mp3" loop></audio>
+    <div id="message-box">Tap to open your Valentine's gift...</div>
+    <canvas id="giftCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('giftCanvas');
+        const ctx = canvas.getContext('2d');
+        const msgElement = document.getElementById('message-box');
+        const music = document.getElementById('bgMusic');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let particles = [];
+        let hue = 340; 
+        let opened = false;
+        let angleY = 0; // Rotation angle
+        const messages = [
+            "You are my greatest gift ❤️",
+            "Wrapped in love, just for you",
+            "Happy Valentine's Day!",
+            "Every day with you is a surprise",
+            "I cherish you forever"
+        ];
+        let msgIdx = 0;
+
+        function Particle(x, y, z, isLid) {
+            this.origX = x;
+            this.origY = y;
+            this.origZ = z;
+            this.isLid = isLid;
+            
+            // Current 3D position
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            
+            this.vx = 0; this.vy = 0; this.vz = 0;
+            this.size = Math.random() * 2 + 0.5;
+        }
+
+        Particle.prototype.update = function() {
+            // 1. Calculate the rotation around the Y axis
+            let cosY = Math.cos(angleY);
+            let sinY = Math.sin(angleY);
+            
+            // The "Target" is the rotated original coordinate
+            let targetX = this.origX * cosY - this.origZ * sinY;
+            let targetY = this.origY;
+            let targetZ = this.origX * sinY + this.origZ * cosY;
+
+            // 2. If opened, move the lid particles away
+            if (opened && this.isLid) {
+                targetY -= 350; // Fly up
+                targetZ += 200; // Fly back
+            }
+
+            // 3. Smooth spring movement
+            this.vx += (targetX - this.x) * 0.05;
+            this.vy += (targetY - this.y) * 0.05;
+            this.vz += (targetZ - this.z) * 0.05;
+
+            this.vx *= 0.85;
+            this.vy *= 0.85;
+            this.vz *= 0.85;
+
+            this.x += this.vx;
+            this.y += this.vy;
+            this.z += this.vz;
+        }
+
+        Particle.prototype.draw = function() {
+            const perspective = 600 / (600 + this.z);
+            const px = this.x * perspective + canvas.width / 2;
+            const py = this.y * perspective + canvas.height / 2;
+            
+            ctx.fillStyle = `hsla(${hue}, 80%, 60%, ${perspective})`;
+            ctx.beginPath();
+            ctx.arc(px, py, this.size * perspective, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function initBox() {
+            particles = [];
+            const size = 120;
+            const step = 15;
+
+            for(let i = -size; i <= size; i += step) {
+                for(let j = -size; j <= size; j += step) {
+                    // Bottom
+                    particles.push(new Particle(i, size, j, false));
+                    // Lid (top)
+                    particles.push(new Particle(i, -size, j, true));
+                    // Front & Back
+                    particles.push(new Particle(i, j, size, false));
+                    particles.push(new Particle(i, j, -size, false));
+                    // Left & Right
+                    particles.push(new Particle(size, i, j, false));
+                    particles.push(new Particle(-size, i, j, false));
+                }
+            }
+        }
+
+        function cycleText() {
+            if (!opened) return;
+            msgElement.style.opacity = 0;
+            setTimeout(() => {
+                msgElement.textContent = messages[msgIdx];
+                msgElement.style.color = `hsl(${hue}, 100%, 75%)`;
+                msgElement.style.opacity = 1;
+                msgIdx = (msgIdx + 1) % messages.length;
+            }, 1000);
+        }
+
+        window.addEventListener('mousedown', () => {
+            if (!opened) {
+                opened = true;
+                if(music.src.includes("http")) music.play();
+                setInterval(cycleText, 4000);
+                cycleText();
+            }
+            hue = Math.random() * 360; // Pop of color change on click
+        });
+
+        function animate() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Rotate slowly
+            angleY += 0.01;
+
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        initBox();
+        animate();
+    </script>
+</body>
+</html>
